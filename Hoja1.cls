@@ -63,6 +63,43 @@ Public Sub Worksheet_Activate()
         .AddItem "Añadir"
         .AddItem "No anadir"
     End With
+    'incorporacion de planimetria
+    with Me.OLEObjects("Vista_Puerta").Object
+        .Clear
+        .AddItem "Zona 1"
+        .AddItem "Zona 2"
+        .AddItem "ambas zonas 1 y 2"
+    End With
+    with Me.OLEObjects("Vista_FM").Object
+        .Clear
+        .AddItem "Zona 1"
+        .AddItem "Zona 2"
+        .AddItem "ambas zonas 1 y 2"
+    End With
+    with Me.OLEObjects("Vista_superior").Object
+        .Clear
+        .AddItem "Zona 1"
+        .AddItem "Zona 2"
+        .AddItem "ambas zonas 1 y 2"
+    End With
+    with Me.OLEObjects("Vista_inferior").Object
+        .Clear
+        .AddItem "Zona 1"
+        .AddItem "Zona 2"
+        .AddItem "ambas zonas 1 y 2"
+    End With
+    with Me.OLEObjects("Vista_lateral").Object
+        .Clear
+        .AddItem "Zona 1"
+        .AddItem "Zona 2"
+        .AddItem "ambas zonas 1 y 2"
+    End With
+    with Me.OLEObjects("Vista_Posterior").Object
+        .Clear
+        .AddItem "Zona 1"
+        .AddItem "Zona 2"
+        .AddItem "ambas zonas 1 y 2"
+    End With
 End Sub
 Public Sub CargarCombosLinea()
     Dim p As String, e As String, a As String

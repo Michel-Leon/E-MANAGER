@@ -14,6 +14,12 @@ Option Explicit
 '    5. Copia las imagenes en su misma posicion y tamano.
 '    6. Configura la impresion.
 '  Al final muestra un resumen por hoja: formulas convertidas / sin convertir.
+'
+'  PLANIMETRIA (T-View, antes mdImpresionPlanos):
+'    Las vistas se eligen en los combos de "Incorporacion de planimetria"
+'    (Vista_Puerta, Vista_FM, Vista_superior, Vista_inferior, Vista_lateral).
+'    Zona 1 = AREA_n, Zona 2 = AREA_n_1. Entran al libro y al PDF con
+'    las mismas macros (CrearLibro, CrearPDF, AnadirAlPDF).
 ' =====================================================================
 
 ' ---------------------------- CONFIGURACION ----------------------------
@@ -25,6 +31,10 @@ Private Const ALTO_FILA As Double = 3.6
 ' True  = el resultado de la formula se pega como TEXTO (igual a como se ve)
 ' False = se pega como valor (numero/fecha) conservando el formato
 Private Const VALOR_COMO_TEXTO As Boolean = True
+
+' Planimetria
+Private Const PREFIJO_PLANOS As String = "AREA_"         ' areas de planos (AREA_n / AREA_n_1)
+Private Const OMITIR_PLANOS_VACIOS As Boolean = True     ' no crear hoja/pagina de zonas vacias
 
 ' Opciones de los ComboBox que no generan hoja (vacio o "No anadir")
 ' se ignoran solas.
@@ -53,7 +63,13 @@ Private Function ReglasLibro() As Variant
         "Cajetines    :: * => CajG_mecanico, CajG_unifilar, CajG_Control", _
         "puertas      :: TPOWER => AP_TPOWER ; GFLEX_N => AP_GFLEX_NEO ; GFLEX_B => AP_G_GFLEX ; Blokset => AP_BLOKSET", _
         "etiquetas    :: TPOWER => EQ_TPOWER ; GFLEX_N => EQ_GFLEX_NEO ; GFLEX_B => EQ_GFLEX_BASIC ; Blokset => EQ_BLOKSET", _
-        "anclaje      :: Power => DA_TPOWER ; GFLEX => DA_GFLEX ; Blokset => DA_BLOKSET")
+        "anclaje      :: Power => DA_TPOWER ; GFLEX => DA_GFLEX ; Blokset => DA_BLOKSET", _
+        "Vista_Puerta   :: ambas => AREA_1, AREA_1_1 ; zona 1 => AREA_1 ; zona 2 => AREA_1_1", _
+        "Vista_FM       :: ambas => AREA_2, AREA_2_1 ; zona 1 => AREA_2 ; zona 2 => AREA_2_1", _
+        "Vista_superior :: ambas => AREA_3, AREA_3_1 ; zona 1 => AREA_3 ; zona 2 => AREA_3_1", _
+        "Vista_inferior :: ambas => AREA_4, AREA_4_1 ; zona 1 => AREA_4 ; zona 2 => AREA_4_1", _
+        "Vista_lateral  :: ambas => AREA_5, AREA_5_1 ; zona 1 => AREA_5 ; zona 2 => AREA_5_1"
+        "Vista_Posterior  :: ambas => AREA_6, AREA_6_1 ; zona 1 => AREA_6 ; zona 2 => AREA_6_1")
 End Function
 
 Private Function ReglasAdicionales() As Variant
@@ -89,7 +105,12 @@ Private Function AreasSeleccionadas(ByVal ws As Worksheet, ByVal reglas As Varia
                         area = Trim$(area)
                         If InStr(vistos, "|" & Normalizar(CStr(area)) & "|") = 0 Then
                             vistos = vistos & Normalizar(CStr(area)) & "|"
-                            res.Add CStr(area)
+                            If PlanoVacio(CStr(area)) Then
+                                mAvisos = mAvisos & "- " & combo & ": " & area & _
+                                          " esta vacia, se omitio" & vbCrLf
+                            Else
+                                res.Add CStr(area)
+                            End If
                         End If
                     Next area
                     encontrada = True
@@ -246,9 +267,9 @@ End Sub
 
 ' =====================================================================
 '  MACRO 3: CREAR UN PDF CON LAS AREAS SELECCIONADAS
-'  Usa las selecciones de CrearLibro y de las adicionales.
-'  Arma un libro temporal con la misma copia y configuracion de
-'  impresion, lo exporta a PDF y lo cierra sin guardar.
+'  Usa las selecciones de CrearLibro (incluida la planimetria) y de las
+'  adicionales. Arma un libro temporal con la misma copia y configuracion
+'  de impresion, lo exporta a PDF y lo cierra sin guardar.
 ' =====================================================================
 Public Sub CrearPDF()
     Dim wsCtrl As Worksheet, wb As Workbook
@@ -318,6 +339,7 @@ Public Sub CrearPDF()
 
     wb.Close SaveChanges:=False
     Set wb = Nothing
+    GuardarDatosPDF rutaFinal, areas
     FinalizarProceso
 
     If MsgBox("PDF creado:" & vbCrLf & rutaFinal & vbCrLf & vbCrLf & _
@@ -528,6 +550,10 @@ Private Function CopiarArea(ByVal nombreArea As String, ByVal wb As Workbook, _
     Application.CutCopyMode = False
     BorrarFormas ws                            ' las imagenes se copian en el paso 5
 
+    ' 2b) Planos: misma rejilla que el original (anchos y altos reales),
+    '     para que los dibujos queden en su sitio
+    If EsAreaPlano(nombreArea) Then CopiarDimensiones rngO, rngD
+
     ' 3) Congelar cada celda del mapa
     If Not mapa Is Nothing Then
         CongelarMatricesYDesbordes mapa, rngO, rngD
@@ -567,6 +593,73 @@ Private Sub PrepararVista(ByVal ws As Worksheet)
         Application.Goto ws.Range("A1"), True
     End If
     Err.Clear
+    On Error GoTo 0
+End Sub
+
+
+' =====================================================================
+'  PLANIMETRIA (antes mdImpresionPlanos)
+' =====================================================================
+
+' El area es de planos? (AREA_n / AREA_n_1)
+Private Function EsAreaPlano(ByVal nombre As String) As Boolean
+    EsAreaPlano = (UCase$(Left$(nombre, Len(PREFIJO_PLANOS))) = UCase$(PREFIJO_PLANOS))
+End Function
+
+' Plano elegido pero sin nada dibujado -> se omite (si OMITIR_PLANOS_VACIOS)
+' Si el area no existe devuelve False para que CopiarArea lo reporte.
+Private Function PlanoVacio(ByVal nombre As String) As Boolean
+    Dim r As Range
+    If Not OMITIR_PLANOS_VACIOS Then Exit Function
+    If Not EsAreaPlano(nombre) Then Exit Function
+    Set r = ObtenerRango(nombre)
+    If r Is Nothing Then Exit Function
+    PlanoVacio = Not TieneContenido(r)
+End Function
+
+' La zona tiene algo? (valores, formulas con texto visible, imagenes o dibujos)
+Private Function TieneContenido(ByVal rng As Range) As Boolean
+    Dim a As Range, shp As Shape, toca As Boolean
+
+    If rng Is Nothing Then Exit Function
+
+    For Each a In rng.Areas
+        If a.CountLarge - Application.WorksheetFunction.CountBlank(a) > 0 Then
+            TieneContenido = True
+            Exit Function
+        End If
+    Next a
+
+    For Each shp In rng.Worksheet.Shapes
+        Select Case shp.Type
+            Case msoFormControl, msoOLEControlObject, msoComment
+                'botones, combos y comentarios no cuentan
+            Case Else
+                If shp.Visible Then
+                    toca = False
+                    On Error Resume Next
+                    toca = Not Intersect(shp.TopLeftCell, rng) Is Nothing
+                    If Not toca Then toca = Not Intersect(shp.BottomRightCell, rng) Is Nothing
+                    On Error GoTo 0
+                    If toca Then
+                        TieneContenido = True
+                        Exit Function
+                    End If
+                End If
+        End Select
+    Next shp
+End Function
+
+' Copia anchos de columna y altos de fila del origen al destino
+Private Sub CopiarDimensiones(ByVal rngO As Range, ByVal rngD As Range)
+    Dim i As Long
+    On Error Resume Next
+    For i = 1 To rngO.Columns.Count
+        rngD.Columns(i).ColumnWidth = rngO.Columns(i).ColumnWidth
+    Next i
+    For i = 1 To rngO.Rows.Count
+        rngD.Rows(i).RowHeight = rngO.Rows(i).RowHeight
+    Next i
     On Error GoTo 0
 End Sub
 

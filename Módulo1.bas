@@ -7,12 +7,12 @@ Public Sub GFLEX_N():  FijarLinea "L_2": End Sub
 Public Sub GFLEX_B():  FijarLinea "L_3": End Sub
 Public Sub Blokset():  FijarLinea "L_4": End Sub
 
-' Guarda la linea (variable + nombre oculto) y recarga los combos del Panel
+' Guarda la linea (variable + nombre oculto) y recarga los combos del Hoja de entrada
 Private Sub FijarLinea(ByVal linea As String)
     linea_producto = linea
     ThisWorkbook.Names.Add Name:="LineaProducto", _
                            RefersTo:="=""" & linea & """", Visible:=False
-    ThisWorkbook.Worksheets("Panel").CargarCombosLinea
+    ThisWorkbook.Worksheets("Hoja de entrada").CargarCombosLinea
 End Sub
 
 ' Devuelve la linea actual aunque la variable se haya borrado
@@ -70,7 +70,7 @@ Sub abrir_formulario()
     If encontrado Then
         ' Escribir el nombre en M-Configurator, celda JO4
         wsConfig.Range("L185").Value = nombreUsuario
-        'DIRIGIRSE A HOJA PANEL
+        'DIRIGIRSE A HOJA Hoja de entrada
         wsConfig.Activate
     Else
         MsgBox "Usuario o contraseña incorrectos.", vbCritical, "Login"
