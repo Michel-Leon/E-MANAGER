@@ -41,7 +41,7 @@ Sub abrir_formulario()
     Set wsLogin = ThisWorkbook.Sheets("LOGIN")
     Set wsUsuarios = ThisWorkbook.Sheets("USUARIOS")
     Set wsConfig = ThisWorkbook.Sheets("Hoja de entrada")
-
+ 
     ' Leer usuario y clave ingresados
     usuarioIngresado = Trim(wsLogin.Range("IU83").Value)
     claveIngresada = Trim(wsLogin.Range("IU98").Value)

@@ -51,7 +51,7 @@ Private Sub Workbook_SheetFollowHyperlink(ByVal Sh As Object, ByVal Target As Hy
     
     ' Ocultar hoja anterior (nunca LOGIN ni PANEL)
     If hojaAnterior <> nombreHoja And hojaAnterior <> "" _
-       And hojaAnterior <> "LOGIN" And hojaAnterior <> "Panel" Then
+       And hojaAnterior <> "LOGIN" And hojaAnterior <> "Hoja de entrada" Then
         On Error Resume Next
         Sheets(hojaAnterior).Visible = xlSheetVeryHidden
         On Error GoTo 0
@@ -99,7 +99,7 @@ Private Sub OcultarTodasLasHojas()
     
     For Each ws In ThisWorkbook.Worksheets
         Select Case ws.Name
-            Case "LOGIN", "Panel"
+            Case "LOGIN", "Hoja de entrada"
                 ws.Visible = xlSheetVisible
             Case Else
                 ws.Visible = xlSheetVeryHidden
@@ -109,7 +109,7 @@ End Sub
 
 ' Muestra LOGIN y PANEL, y deja LOGIN como hoja activa
 Private Sub MostrarHojaInicio()
-    If SheetExists("Panel") Then Sheets("Panel").Visible = xlSheetVisible
+    If SheetExists("Hoja de entrada") Then Sheets("Hoja de entrada").Visible = xlSheetVisible
     
     With Sheets("LOGIN")
         .Visible = xlSheetVisible
